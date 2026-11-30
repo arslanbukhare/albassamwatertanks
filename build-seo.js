@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const { renderSharedLayout, renderProductCards } = require('./components.js');
+const { renderSharedLayout, renderCategories, renderCatalogue, renderProductDetail } = require('./components.js');
+const { categories, products } = require('./catalogue.js');
 
 const origin = 'https://albassmarwatertanks.ae/';
 const company = 'AL Bassmar Water Tanks';
@@ -8,15 +9,19 @@ const logo = 'Al Bassmar Water Tanks Logo.png';
 const pages = {
   'index.html': ['Home', 'hero.png'],
   'products.html': ['Products', 'products-hero.png'],
-  'fiberglass-water-tanks.html': ['Fiberglass Water Tanks', 'fibreglass.png', 'products.html'],
-  'plastic-water-tanks.html': ['Plastic Water Tanks', 'hdpe.png', 'products.html'],
-  'septic-tanks.html': ['Septic Tanks', 'septic.png', 'products.html'],
-  'grp-panel-tanks.html': ['GRP Panel Tanks', 'grp.png', 'products.html'],
   'who-we-supply.html': ['Who We Supply', 'who-we-supply-hero.png'],
   'about.html': ['About Us', 'about-hero.png'],
   'contact.html': ['Contact', 'contact-hero.png'],
   'terms-and-conditions.html': ['Terms & Conditions', logo],
 };
+const categoryPages = new Map(categories.map((category) => [category.legacy, category]));
+const productPages = new Map(products.map((product) => [product.slug + '.html', product]));
+for (const [file, category] of categoryPages) {
+  pages[file] = [category.name, products.find((product) => product.category === category.id).image, 'products.html'];
+}
+for (const [file, product] of productPages) {
+  pages[file] = [product.name, product.image, categories.find(({ id }) => id === product.category).legacy];
+}
 
 const pageUrl = (file) => file === 'index.html' ? origin : new URL(file, origin).href;
 const assetUrl = (file) => new URL('assets/' + encodeURIComponent(file), origin).href;
@@ -53,8 +58,9 @@ function structuredData(file) {
     };
   }
 
-  const parent = pages[file][2];
-  const trail = ['index.html', ...(parent ? [parent] : []), file];
+  const trail = [file];
+  for (let parent = pages[file][2]; parent; parent = pages[parent][2]) trail.unshift(parent);
+  trail.unshift('index.html');
   return {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
@@ -100,21 +106,41 @@ function generatedBlock(name, content) {
 }
 
 function renderPage(file) {
-  const filename = path.join(__dirname, file);
+  const category = categoryPages.get(file);
+  const product = productPages.get(file);
+  const filename = path.join(__dirname, category || product ? 'products.html' : file);
   const source = fs.readFileSync(filename, 'utf8');
-  const html = source
+  let html = source
     .replace(/<!-- Generated (seo|header|footer) -->[\s\S]*?<!-- End generated \1 -->\r?\n/g, '')
     .replace(/<script src="components\.js" defer><\/script>\r?\n/, '')
     .replace('<link rel="icon" type="image/svg+xml" href="assets/al-bassmar-favicon-rounded.svg">',
       '<link rel="icon" type="image/png" sizes="96x96" href="assets/al-bassmar-favicon-rounded.png">');
+  if (category || product) {
+    const title = product?.title || category.name + ' | ' + company;
+    const description = product?.metaDescription || category.description;
+    const content = product ? renderProductDetail(product) : `  <section class="wrap section">
+    <h1>${category.name}</h1>
+    <p class="intro">${category.description}</p>
+    ${renderCatalogue(category.id)}
+  </section>`;
+    html = html
+      .replace(/<title>[^<]+<\/title>/, () => '<title>' + title + '</title>')
+      .replace(/<meta name="description" content="[^"]+">/, () => '<meta name="description" content="' + description + '">')
+      .replace(/<main id="main">[\s\S]*?<\/main>/, () => '<main id="main">\n' + content + '\n</main>');
+  } else if (file === 'products.html') {
+    html = html.replace(/(<section class="wrap section" id="products" aria-labelledby="range">\s*<h2 id="range">[^<]+<\/h2>)[\s\S]*?(?=<\/section>)/,
+      (_, heading) => heading + '\n    ' + renderCatalogue() + '\n  ');
+  } else if (file === 'index.html') {
+    html = html
+      .replace('<h2 id="range">Our Products</h2>', '<h2 id="range">Product Categories</h2>')
+      .replace(/(<div class="cards" data-product-cards="h3">)[\s\S]*?(?=<\/div>\s*<\/section>)/,
+        (_, start) => start + '\n' + renderCategories() + '\n    ');
+  }
   const { header, footer } = renderSharedLayout(file);
-  const output = html
+  return html
     .replace('</head>', () => generatedBlock('seo', metadata(file, html)) + '\n</head>')
     .replace('<main id="main">', () => generatedBlock('header', header.trim()) + '\n<main id="main">')
-    .replace('</main>', () => '</main>\n' + generatedBlock('footer', footer.trim()))
-    .replace(/(<div class="cards" data-product-cards="(h[23])"( data-related-products)?>)[\s\S]*?(?=<\/div>\s*<\/section>)/g,
-      (_, start, heading, related) => start + '\n' + renderProductCards(file, heading, Boolean(related)) + '\n    ');
-  return output;
+    .replace('</main>', () => '</main>\n' + generatedBlock('footer', footer.trim()));
 }
 
 const sitemap = [

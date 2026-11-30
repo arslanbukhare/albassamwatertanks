@@ -69,15 +69,67 @@ if (quotationLink && selectedTank) {
   quotationLink.href = 'mailto:sales@albassam.ae?subject=' + subject;
 }
 
+const catalogue = document.querySelector('[data-filter-catalogue]');
+if (catalogue) {
+  const filters = [...document.querySelectorAll('[data-catalogue-filter]')];
+  const cards = catalogue.querySelectorAll('[data-category]');
+  const showCategory = () => {
+    const requested = new URLSearchParams(window.location.search).get('category');
+    const active = filters.some((filter) => filter.dataset.catalogueFilter === requested) ? requested : 'all';
+    for (const filter of filters) {
+      if (filter.dataset.catalogueFilter === active) filter.setAttribute('aria-current', 'true');
+      else filter.removeAttribute('aria-current');
+    }
+    for (const card of cards) card.hidden = active !== 'all' && card.dataset.category !== active;
+  };
+  for (const filter of filters) {
+    filter.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      const url = new URL(window.location.href);
+      const category = filter.dataset.catalogueFilter;
+      if (category === 'all') url.searchParams.delete('category');
+      else url.searchParams.set('category', category);
+      if (url.href !== window.location.href) window.history.pushState(null, '', url);
+      showCategory();
+    });
+  }
+  window.addEventListener('popstate', showCategory);
+  showCategory();
+}
+
 for (const orderForm of document.querySelectorAll('[data-whatsapp-order]')) {
+  const condition = new URLSearchParams(window.location.search).get('condition');
+  for (const choice of orderForm.querySelectorAll('[name="condition"]')) {
+    if (choice.value === condition) choice.checked = true;
+  }
+  orderForm.addEventListener('change', (event) => {
+    const target = event.target.dataset.productUrl;
+    if (!target) return;
+    const url = new URL(target, window.location.href);
+    const currentCondition = new FormData(orderForm).get('condition');
+    if (currentCondition) url.searchParams.set('condition', currentCondition);
+    orderForm.querySelector('[name="size"][checked]').checked = true;
+    window.location.assign(url.href);
+  });
+
   orderForm.addEventListener('submit', (event) => {
     event.preventDefault();
     const selections = new FormData(orderForm);
+    const { productName, productCategory, priceRange, originalPrice, discountedPrice } = orderForm.dataset;
+    const pricing = priceRange ? ['Listed Price Range: ' + priceRange] : [
+      'Listed Original Price: ' + originalPrice,
+      'Listed Discounted Price: ' + discountedPrice,
+    ];
     const message = [
-      orderForm.dataset.orderIntro || 'Hello AL Bassmar, I would like to place an order.',
-      'Product: ' + orderForm.dataset.productName,
-      'Size: ' + selections.get('size'),
+      'Hello, I would like to order the following product:',
+      'Product: ' + productName,
+      'Category: ' + productCategory,
+      'Capacity: ' + selections.get('size') + ' Gallons',
       'Condition: ' + selections.get('condition'),
+      ...pricing,
+      priceRange ? 'Please confirm the final price, availability and delivery details.'
+        : 'Please confirm the final price for my selected condition, availability and delivery details.',
     ].join('\n');
     const whatsapp = new URL(orderForm.action);
     whatsapp.searchParams.set('text', message);

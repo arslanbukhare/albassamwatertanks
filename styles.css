@@ -109,7 +109,6 @@ main h1 { font-size: clamp(2.5rem, 5vw, 4rem); color: var(--navy); }
 .card-actions .button { flex: 1 1 auto; padding-inline: .6rem; font-size: .9rem; white-space: normal; text-align: center; }
 .card-actions .card-whatsapp { position: relative; }
 .card-whatsapp:hover { text-decoration: underline; }
-.septic { background-image: url("assets/septic.png") !important;  }
 .button { display: inline-flex; justify-content: center; align-items: center; min-height: 46px; padding: .65rem 1.15rem; border: 1px solid transparent; border-radius: 7px; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; white-space: nowrap; }
 .primary { background: #246caf; color: white; }
 .primary:hover { background: #19588f; }
@@ -174,10 +173,14 @@ main h1 { font-size: clamp(2.5rem, 5vw, 4rem); color: var(--navy); }
 }
 .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.3rem; margin-top: 1.8rem; }
 .card { position: relative; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 10px 22px #122b6709; }
-.tank-image { aspect-ratio: 1; background: var(--pale) center / cover no-repeat; }
-.hdpe { background-image: url("assets/hdpe.png"); }
-.fibreglass { background-image: url("assets/fibreglass.png"); }
-.grp { background-image: url("assets/grp.png"); }
+.tank-image { aspect-ratio: 1; background: #fff; }
+.catalogue-image { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; }
+.catalogue-filters { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.catalogue-filters .catalogue-filter { border-color: var(--line); color: var(--navy); white-space: normal; }
+.catalogue-filters .catalogue-filter[aria-current="true"] { background: var(--navy); color: white; }
+.catalogue-price del { color: var(--muted); }
+.catalogue-price strong { color: var(--navy); }
+.cards .card[hidden] { display: none; }
 .card-body { flex: 1; display: flex; flex-direction: column; align-items: flex-start; padding: 1.35rem; }
 .about a { font-weight: 700; }
 .guide { background: var(--pale); }
